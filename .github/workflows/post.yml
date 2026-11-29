@@ -1,0 +1,116 @@
+name: Post carousel to Instagram
+
+on:
+  push:
+    branches: [main]
+    paths: ["posts/**"]
+  workflow_dispatch:
+    inputs:
+      folder:
+        description: "Folder to post, e.g. posts/2026-11-29"
+        required: true
+      dry_run:
+        description: "Dry run: check everything but do NOT publish"
+        type: boolean
+        default: false
+
+# One post at a time, never cancelled midway. A second trigger for the same
+# folder waits, then sees published.json and skips (no double posts).
+concurrency:
+  group: instagram-publish
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+env:
+  IG_USER_ID: "17841427435593502"
+  FB_PAGE_ID: "1608942265625771"
+  GRAPH_VERSION: "v27.0"
+
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Work out which folder(s) to post
+        id: folders
+        env:
+          EVENT: ${{ github.event_name }}
+          INPUT_FOLDER: ${{ inputs.folder }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+        run: |
+          if [ "$EVENT" = "workflow_dispatch" ]; then
+            f="${INPUT_FOLDER#/}"; f="${f%/}"
+            case "$f" in posts/*|drafts/*) ;; *) f="posts/$f" ;; esac
+            list="$f"
+          else
+            if [ -z "$BEFORE" ] || [ "$BEFORE" = "0000000000000000000000000000000000000000" ]; then
+              echo "::notice::First push to the branch. Nothing is posted automatically on a first push."
+              list=""
+            else
+              list=$(git diff --name-only --diff-filter=AM "$BEFORE" "$AFTER" -- posts/ \
+                | grep -E '^posts/[^/]+/' | cut -d/ -f1-2 | sort -u \
+                | while read -r d; do
+                    [ -f "$d/caption.txt" ] && [ ! -f "$d/published.json" ] && echo "$d"
+                  done | tr '\n' ' ')
+            fi
+          fi
+          list=$(echo $list)
+          echo "Folders: ${list:-none}"
+          echo "list=$list" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-python@v5
+        if: steps.folders.outputs.list != ''
+        with:
+          python-version: "3.12"
+
+      - name: Convert slides to 1080x1350 JPEG
+        if: steps.folders.outputs.list != ''
+        run: |
+          pip install --quiet Pillow
+          python scripts/prepare.py ${{ steps.folders.outputs.list }}
+
+      - name: Serve slides on GitHub Pages
+        if: steps.folders.outputs.list != ''
+        uses: actions/configure-pages@v5
+        id: pages
+      - if: steps.folders.outputs.list != ''
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - if: steps.folders.outputs.list != ''
+        uses: actions/deploy-pages@v4
+
+      - name: Publish to Instagram
+        if: steps.folders.outputs.list != ''
+        env:
+          META_TOKEN: ${{ secrets.META_TOKEN }}
+          PAGES_BASE_URL: ${{ steps.pages.outputs.base_url }}
+          DRY: ${{ inputs.dry_run && '--dry-run' || '' }}
+        run: |
+          for f in ${{ steps.folders.outputs.list }}; do
+            echo "=== $f ==="
+            python scripts/publish.py "$f" $DRY
+          done
+
+      - name: Save permalink to the repo
+        if: always() && steps.folders.outputs.list != ''
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add posts/*/published.json 2>/dev/null || true
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "Record published post [skip ci]"
+          for i in 1 2 3; do git pull --rebase -q && git push && exit 0; sleep 5; done
+          echo "::error::Posted, but could not push published.json. Add it by hand to avoid a repost."
+          exit 1
