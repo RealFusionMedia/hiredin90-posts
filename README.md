@@ -38,7 +38,7 @@ Any Meta error fails the run with Meta's own message, code and `fbtrace_id`.
 | Limit | Value |
 |---|---|
 | Slides per carousel | 20 maximum, 2 minimum |
-| API-published posts | 50 per rolling 24 hours (a carousel counts as 1) |
+| API-published posts | 100 per rolling 24 hours for @hiredin90 (live quota from the API, 2026-11-29; some Meta pages still say 50). A carousel counts as 1. |
 | Containers created | 400 per rolling 24 hours |
 | Image | JPEG, ≤ 8 MB, aspect ratio between 4:5 and 1.91:1 |
 | Carousel crop | Every slide is cropped to the first slide's ratio |
@@ -54,7 +54,7 @@ The token lives only in the GitHub secret `META_TOKEN`. It is a **System User** 
 **Rotate it** (if it leaks or stops working):
 
 1. In [business.facebook.com/settings](https://business.facebook.com/settings), go to **Users → System users**, pick `hiredin90-poster`, then click **Generate new token**.
-2. Choose the app `Hiredin90 Poster`, set the expiry to **Never**, and tick `instagram_basic`, `instagram_content_publish`, `pages_show_list`, `pages_read_engagement`, `business_management` and `ads_read`.
+2. Choose the app `Hiredin90 Posting`, set the expiry to **Never**, and tick only `instagram_basic`, `instagram_content_publish`, `pages_show_list`, `pages_read_engagement`, `business_management` and `ads_read`.
 3. Copy the token, then in a terminal run `gh secret set META_TOKEN -R RealFusionMedia/hiredin90-posts` and paste it when asked.
 4. Back in Business Settings, open the system user's **⋯** menu and revoke the old token.
 5. Check the new token with a dry run (see above).
