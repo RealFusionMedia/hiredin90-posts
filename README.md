@@ -62,3 +62,14 @@ The token lives only in the GitHub secret `META_TOKEN`. It is a **System User** 
 ## Note
 
 This repo is **public**, because free GitHub Pages needs a public repo. Anything pushed here can be seen before it posts.
+
+## Making the slides
+
+Every slide is rendered from `template/card.html` with `template/render.py`, so the look never changes. The folder also holds `logo.png` and the `Inter.woff2` font.
+
+```bash
+pip install playwright Pillow && python -m playwright install chromium
+# slides.json is a list of slides; each slide is a list of lines (one paragraph per line)
+python template/render.py posts/2026-11-30/slide slides.json
+# -> posts/2026-11-30/slide1.png ... plus slide-carousel-preview.png (a grid for review; delete it before pushing)
+```

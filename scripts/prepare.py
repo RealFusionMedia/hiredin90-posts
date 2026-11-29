@@ -14,7 +14,7 @@ MAX_SLIDES = 20          # Meta: carousels are limited to 20 items
 MAX_CAPTION = 2200       # Instagram caption limit
 MAX_HASHTAGS = 30
 MAX_BYTES = 8 * 1024 * 1024
-SLIDE_RE = re.compile(r"^slide(\d+)\.(png|jpe?g|webp)$", re.IGNORECASE)
+SLIDE_RE = re.compile(r"^slide(\d+)\.(png|jpe?g|webp)$", re.IGNORECASE)  # slide-carousel-preview.png is ignored
 
 
 def fail(msg):
