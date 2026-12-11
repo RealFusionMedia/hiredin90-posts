@@ -141,20 +141,26 @@ def main():
         wait_for_urls(urls)
 
         children = []
-        for i, u in enumerate(urls, 1):
+        if len(urls) == 1:  # single-image post (e.g. the $100K vs $200K comparison): no carousel wrapper
+            r = call("POST", f"{IG_USER_ID}/media", token, image_url=urls[0], caption=caption)
+            children.append(r["id"])
+            carousel = r["id"]
+            wait_finished(carousel, token, "Image")
+            print(f"Single image container {carousel} FINISHED")
+        for i, u in enumerate(urls if len(urls) > 1 else [], 1):
             r = call("POST", f"{IG_USER_ID}/media", token, image_url=u, is_carousel_item="true")
             children.append(r["id"])
             print(f"Slide {i}: item container {r['id']}")
         for i, c in enumerate(children, 1):
             wait_finished(c, token, f"Slide {i}")
-        print("All slide containers FINISHED")
-
-        r = call("POST", f"{IG_USER_ID}/media", token, media_type="CAROUSEL",
-                 children=",".join(children), caption=caption)
-        carousel = r["id"]
-        print(f"Carousel container {carousel}")
-        wait_finished(carousel, token, "Carousel")
-        print("Carousel container FINISHED")
+        if len(urls) > 1:
+            print("All slide containers FINISHED")
+            r = call("POST", f"{IG_USER_ID}/media", token, media_type="CAROUSEL",
+                     children=",".join(children), caption=caption)
+            carousel = r["id"]
+            print(f"Carousel container {carousel}")
+            wait_finished(carousel, token, "Carousel")
+            print("Carousel container FINISHED")
 
         if dry:
             print("::notice::DRY RUN passed: token, account, images and containers all OK. Nothing was published.")

@@ -36,8 +36,7 @@ def slides_in(folder: Path):
     nums = sorted(found)
     if nums != list(range(1, len(nums) + 1)):
         fail(f"{folder}: slides must be numbered 1..N with no gaps, found {nums}")
-    if len(nums) < 2:
-        fail(f"{folder}: a carousel needs at least 2 slides, found 1")
+    # 1 slide = a single-image post (publish.py posts it without a carousel wrapper)
     if len(nums) > MAX_SLIDES:
         fail(f"{folder}: {len(nums)} slides; Instagram allows at most {MAX_SLIDES}")
     return [found[n] for n in nums]
