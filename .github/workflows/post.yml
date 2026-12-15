@@ -22,6 +22,7 @@ concurrency:
 
 permissions:
   contents: write
+  actions: read
   pages: write
   id-token: write
 
@@ -84,12 +85,38 @@ jobs:
         if: steps.folders.outputs.list != ''
         uses: actions/configure-pages@v5
         id: pages
+      # Unique name per attempt, so a re-run never trips over the last attempt's upload.
       - if: steps.folders.outputs.list != ''
         uses: actions/upload-pages-artifact@v3
         with:
           path: _site
+          name: pages-${{ github.run_attempt }}
+      # GitHub bug (actions/deploy-pages#451): a fresh upload can take seconds to
+      # become visible, and deploy-pages looks only once. Wait until it shows.
+      - name: Wait for the slides upload to register
+        if: steps.folders.outputs.list != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NAME: pages-${{ github.run_attempt }}
+        run: |
+          for i in $(seq 1 30); do
+            n=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?name=$NAME" --jq '.total_count' || echo 0)
+            [ "$n" -ge 1 ] && { echo "visible after ${i} check(s)"; sleep 3; exit 0; }
+            sleep 3
+          done
+          echo "::warning::upload still not visible after 90s; trying anyway"
       - if: steps.folders.outputs.list != ''
+        id: deploy1
+        continue-on-error: true
         uses: actions/deploy-pages@v4
+        with:
+          artifact_name: pages-${{ github.run_attempt }}
+      - if: steps.folders.outputs.list != '' && steps.deploy1.outcome == 'failure'
+        run: sleep 30
+      - if: steps.folders.outputs.list != '' && steps.deploy1.outcome == 'failure'
+        uses: actions/deploy-pages@v4
+        with:
+          artifact_name: pages-${{ github.run_attempt }}
 
       - name: Publish to Instagram
         if: steps.folders.outputs.list != ''
